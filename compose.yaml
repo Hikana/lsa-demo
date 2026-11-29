@@ -1,6 +1,7 @@
 include:
   - app/compose.yaml
 # 之後的實驗會在這裡加上其他服務，例如：
+# - loadgen/compose.yaml  # 模擬九點開放選課的流量
 # - prometheus/compose.yaml
 # - grafana/compose.yaml
 # node-exporter 有兩個版本，一次只能 include 其中一個（兩個服務同名，同時 include 會衝突）：
