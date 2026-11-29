@@ -1,0 +1,9 @@
+services:
+  loadgen:
+    build: .
+    environment:
+      TARGET: "http://app:8000"
+      BASELINE_RPS: "2"
+      PEAK_RPS: "50"
+      PEAK_START_S: "60"
+      PEAK_DURATION_S: "240"
