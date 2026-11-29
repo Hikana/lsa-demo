@@ -27,7 +27,7 @@
 
 **第 6 步一定要保留**，學生必須親眼看到搶課高峰時曲線往上衝。
 
-**發布前檢查：** GitHub repo 的預設分支必須是 `main`（否則學生 clone 下來會是空的工作目錄）；並確認講義裡的 `<助教帳號>` 已替換。
+**發布前檢查：** GitHub repo 的預設分支必須是 `main`（否則學生 clone 下來會是空的工作目錄）。clone 網址是 `https://github.com/Hikana/lsa-demo.git`，clone 時指定資料夾名 `lsa-monitoring-lab`，後面的 `cd` 才對得上。
 :::
 
 這個 Lab 會接手前言的選課系統。我們從一個「什麼監控都沒有」的選課服務開始，每一步加上一樣東西，最後得到一套完整的 monitoring：
@@ -173,17 +173,13 @@ snap list docker
 
 ### 第 1 步：把選課系統跑起來
 
-:::warning
-⚠️ 發布前替換網址：下面的 `<助教帳號>` 要換成正式的 GitHub 帳號。
-:::
-
 :::info
 **如果課前已經 clone 過，跳過 `git clone` 那行，直接 `cd ~/lsa-monitoring-lab`。** 如果貼了 `git clone` 之後看到 `fatal: destination path 'lsa-monitoring-lab' already exists and is not an empty directory.`，意思就是你已經 clone 過了，不是壞掉，直接 `cd ~/lsa-monitoring-lab` 就好。
 :::
 
 ```bash
 cd ~
-git clone https://github.com/<助教帳號>/lsa-monitoring-lab.git
+git clone https://github.com/Hikana/lsa-demo.git lsa-monitoring-lab
 cd ~/lsa-monitoring-lab
 ```
 
