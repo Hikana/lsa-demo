@@ -1,6 +1,7 @@
 """模擬「早上九點開放選課」的流量：平常很少人，九點一到湧入大量請求。"""
 import os
 import random
+import signal
 import threading
 import time
 import urllib.error
@@ -14,9 +15,9 @@ OTHER_COURSES = ["IM201", "IM305", "CS110", "MG220"]
 COURSES = [POPULAR_COURSE] + OTHER_COURSES
 
 POPULAR_RATIO = 0.6  # 約 60% 的請求選熱門課
-HEAVY_ID_RATIO = 0.3  # 約 30% 的學號以 s108 或 s109 開頭
-HEAVY_PREFIXES = ["s108", "s109"]
-OTHER_PREFIXES = ["s110", "s111", "s112", "s113", "s114"]
+GROUP_A_RATIO = 0.3  # 約 30% 的學號屬於較早入學的 A 群（s108、s109 開頭）
+GROUP_A_PREFIXES = ["s108", "s109"]
+GROUP_B_PREFIXES = ["s110", "s111", "s112", "s113", "s114"]
 
 REPORT_INTERVAL_S = 10
 
@@ -27,7 +28,7 @@ def pick_request(rng):
         course = POPULAR_COURSE
     else:
         course = rng.choice(OTHER_COURSES)
-    prefixes = HEAVY_PREFIXES if rng.random() < HEAVY_ID_RATIO else OTHER_PREFIXES
+    prefixes = GROUP_A_PREFIXES if rng.random() < GROUP_A_RATIO else GROUP_B_PREFIXES
     student = rng.choice(prefixes) + "%06d" % rng.randrange(1_000_000)
     return course, student
 
@@ -61,18 +62,27 @@ def send_one(target, rng, stats):
     course, student = pick_request(rng)
     data = urllib.parse.urlencode({"course_id": course, "student_id": student}).encode()
     try:
-        # 課程額滿等 4xx 回應也算「有送達」，只有連不上或逾時才算失敗
+        # 4xx（例如課號不存在）也算「有回應」；5xx、連不上或逾時才算失敗
         with urllib.request.urlopen(target + "/enroll", data=data, timeout=30) as resp:
             resp.read()
         stats.record(True)
-    except urllib.error.HTTPError:
-        stats.record(True)
+    except urllib.error.HTTPError as e:
+        stats.record(e.code < 500)
     except Exception:
         # app 被停掉時會連線失敗，不能讓 loadgen 跟著當掉
         stats.record(False)
 
 
+def _exit_now(signum, frame):
+    # 容器裡的 PID 1 預設不理 SIGTERM，docker compose down 會等 10 秒才強制結束；
+    # 收到就直接離開，不等還在路上的請求
+    print("收到結束訊號，loadgen 停止", flush=True)
+    os._exit(0)
+
+
 def main():
+    signal.signal(signal.SIGTERM, _exit_now)
+    signal.signal(signal.SIGINT, _exit_now)
     target = os.environ.get("TARGET", "http://app:8000")
     baseline = float(os.environ.get("BASELINE_RPS", "2"))
     peak = float(os.environ.get("PEAK_RPS", "50"))
@@ -92,7 +102,9 @@ def main():
             now = time.monotonic()
             t = now - start
             rate = rate_at(t, baseline, peak, peak_start, peak_duration)
-            if now >= next_send:
+            if rate <= 0:  # 速率設為 0 時暫停送出，每秒再檢查一次
+                next_send = now + 1.0
+            elif now >= next_send:
                 pool.submit(send_one, target, rng, stats)
                 next_send += 1.0 / rate
                 if next_send < now - 1:  # 落後太多就放棄補送，避免瞬間爆量
@@ -102,7 +114,7 @@ def main():
                 label = "九點開放" if rate == peak and peak != baseline else "平常"
                 print(
                     f"[{label}] 目前每秒 {rate:g} 筆"
-                    f"（過去 {REPORT_INTERVAL_S} 秒：成功 {ok - last_ok}、失敗 {failed - last_failed}）",
+                    f"（過去 {REPORT_INTERVAL_S} 秒：有回應 {ok - last_ok}、失敗 {failed - last_failed}）",
                     flush=True,
                 )
                 last_ok, last_failed = ok, failed
