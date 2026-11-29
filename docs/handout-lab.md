@@ -33,7 +33,7 @@
                                    └──> Grafana 儀表板
 ```
 
-做法很簡單：repo 裡的 `compose.yaml` 是一張「裝了什麼」的清單，每一步就在清單上多加一行。
+做法很簡單：repo 裡的 `compose.yaml` 是一張「裝了什麼」的清單，每一步就把清單上的一行取消註解（刪掉 `# `）。
 
 :::warning
 **每一步都請照著打，不要跳步。** 卡住超過 3 分鐘就舉手，或打開該步的「解答」對照。解答是給你卡住時對答案用的，先自己試過再打開，學到的會比較多。
@@ -168,6 +168,8 @@ git clone https://github.com/<助教帳號>/lsa-monitoring-lab.git
 cd ~/lsa-monitoring-lab
 ```
 
+如果課前已經 clone 過，跳過 clone，直接 `cd ~/lsa-monitoring-lab`。
+
 **之後所有指令都在 `~/lsa-monitoring-lab` 這個資料夾裡打。**
 
 先看一下主檔 `compose.yaml`：
@@ -179,9 +181,15 @@ cat compose.yaml
 ```yaml
 include:
   - app/compose.yaml
-# 之後的實驗會在這裡加上其他服務，例如：
-# - loadgen/compose.yaml  # 模擬九點開放選課的流量
-# ...
+  # 之後的實驗會在這裡加上其他服務，例如：
+  # - loadgen/compose.yaml  # 模擬九點開放選課的流量
+  # - prometheus/compose.yaml
+  # - grafana/compose.yaml  # 儀表板：開 http://localhost:3000 看「選課系統」（免登入）
+  # node-exporter 有兩個版本，一次只能 include 其中一個（兩個服務同名，同時 include 會衝突）：
+  # 步驟 4（先看天真版的問題）：
+  # - node-exporter/compose.naive.yaml
+  # 步驟 5（改好修正版後）：把上面那行註解掉，改成 include 這一行：
+  # - node-exporter/compose.yaml
 ```
 
 `include:` 底下目前只有一行 `app/compose.yaml`，也就是選課服務。其他行前面有 `#`，代表還沒啟用。這份清單就是「目前裝了什麼」。
@@ -234,17 +242,33 @@ docker compose up -d
 
 | TODO | 要做什麼 |
 |---|---|
-| TODO 1 | 匯入 `prometheus_client` 的 `Counter` 和 `make_wsgi_app`（提示裡直接給了） |
+| TODO 1 | 匯入 `prometheus_client` 的 `Counter` 和 `make_wsgi_app`（程式碼在提示裡，照抄即可） |
 | TODO 2 | 定義一個 Counter，名稱 `course_enroll_total`，標籤是 `course` 和 `result`，變數名稱叫 `ENROLL_COUNTER` |
 | TODO 3 | 每次加選完，把對應的計數加 1 |
-| TODO 4 | 把 `/metrics` 掛到 app 上（提示裡直接給了） |
+| TODO 4 | 把 `/metrics` 掛到 app 上（程式碼在提示裡，照抄即可） |
 
 :::info
 **Counter（計數器）** 是最簡單的 metric：一個只會往上加的數字。「今天加選了幾次」就是一個 Counter。
 寫 `Counter(...)` 時，括號裡依序放三樣東西：**名稱**、**一句說明**（隨你寫）、**標籤名稱的清單**。
 :::
 
-提示裡被 `#` 註解掉的那一行，把開頭的 `# ` 刪掉即可；要自己寫的那幾行，**縮排要和上下文對齊**（Python 用縮排判斷程式碼屬於哪一段）。
+**TODO 1 和 TODO 4**：提示裡已經有完整的程式碼。把 `提示：` 後面（或 `# 提示：` 下一行 `# ` 後面）的程式碼，**另起新的一行**照抄上去，**不要**抄到 `#` 和 `提示：`。例如 TODO 1 的提示是：
+
+```python
+# 提示：from prometheus_client import Counter, make_wsgi_app
+```
+
+你要新增的那一行是：
+
+```python
+from prometheus_client import Counter, make_wsgi_app
+```
+
+（只把 `# ` 刪掉是不行的，會留下 `提示：` 這幾個字，Python 看不懂。）
+
+**TODO 2 和 TODO 3**：照提示自己寫。
+
+不管哪一個，新寫的那行**縮排要和它上下的程式碼對齊**（Python 用縮排判斷程式碼屬於哪一段）：TODO 1、2、4 在最外層，前面不留空白；TODO 3 在 `enroll()` 裡面，前面 4 個空白。
 
 :::spoiler 解答（app/app.py 改完的四處）
 TODO 1：
@@ -313,7 +337,7 @@ course_enroll_total{course="IM201",result="success"} 1.0
 
 #### 3-1 把 Prometheus 加進清單
 
-編輯 `compose.yaml`，在 `include:` 底下加一行 `  - prometheus/compose.yaml`。改完長這樣：
+編輯 `compose.yaml`，啟用 Prometheus 那一行。啟用後，`include:` 底下實際生效的清單會是：
 
 ```yaml
 include:
@@ -322,7 +346,7 @@ include:
 ```
 
 :::warning
-**新加的行前面要有兩個空白**，和 `  - app/compose.yaml` 對齊。如果你是把原本 `# - prometheus/compose.yaml` 那行的 `#` 刪掉，記得補空白，不然會出現 YAML 格式錯誤。底下其他 `#` 開頭的說明行可以留著，不影響。
+找到 `  # - prometheus/compose.yaml` 那一行，刪掉 `# ` 就好，**前面兩個空白要留著**。改完用上面的清單對照（`#` 開頭的說明行不用管；只看沒有 `#` 的那幾行）。
 :::
 
 ```bash
@@ -392,7 +416,7 @@ up
 
 #### 4-1 加上天真版 node-exporter
 
-編輯 `compose.yaml`，加一行（一樣前面兩個空白）：
+編輯 `compose.yaml`，找到 `  # - node-exporter/compose.naive.yaml`，刪掉 `# `（前面兩個空白留著）。生效的清單：
 
 ```yaml
 include:
@@ -508,7 +532,12 @@ services:
 
 #### 5-2 換成修正版
 
-編輯 `compose.yaml`，把天真版那行換成修正版（兩個不能同時 include，因為服務同名）：
+編輯 `compose.yaml`，兩個版本不能同時 include（服務同名）：
+
+1. 在 `  - node-exporter/compose.naive.yaml` 的 `-` 前面加回 `# `，變回 `  # - node-exporter/compose.naive.yaml`。
+2. 找到 `  # - node-exporter/compose.yaml`，刪掉 `# `。
+
+生效的清單：
 
 ```yaml
 include:
@@ -589,14 +618,14 @@ node_network_info{instance="host.docker.internal:9100"}
 
 到目前為止，選課服務只有你一個人在按。這一步加上 **loadgen**，模擬「九點一到，全校同學一起搶課」。
 
-編輯 `compose.yaml`，加一行：
+編輯 `compose.yaml`，找到 `  # - loadgen/compose.yaml  # 模擬九點開放選課的流量`，刪掉**開頭**的 `# `（後面那段說明留著沒關係）。生效的清單：
 
 ```yaml
 include:
   - app/compose.yaml
+  - loadgen/compose.yaml
   - prometheus/compose.yaml
   - node-exporter/compose.yaml
-  - loadgen/compose.yaml
 ```
 
 ```bash
@@ -713,15 +742,15 @@ docker compose start app
 
 Prometheus 的網頁適合查東西，但不適合一直掛在螢幕上看。正式環境會用 **Grafana** 把常看的圖排成一張儀表板。這一步的儀表板已經做好了，加一行就能看。
 
-編輯 `compose.yaml`，加一行：
+編輯 `compose.yaml`，找到 `  # - grafana/compose.yaml ...`，刪掉開頭的 `# `。生效的清單：
 
 ```yaml
 include:
   - app/compose.yaml
-  - prometheus/compose.yaml
-  - node-exporter/compose.yaml
   - loadgen/compose.yaml
+  - prometheus/compose.yaml
   - grafana/compose.yaml
+  - node-exporter/compose.yaml
 ```
 
 ```bash
