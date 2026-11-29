@@ -5,7 +5,7 @@ import app as app_module
 
 @pytest.fixture
 def client(monkeypatch):
-    # 測試時不要真的睡
+    # 測試時不要真的等待
     monkeypatch.setattr("enroll_rules.time.sleep", lambda s: None)
     app_module.app.config["TESTING"] = True
     return app_module.app.test_client()
