@@ -10,7 +10,7 @@
 ## 啟動
 
 ```bash
-# 尖峰提早到 10 秒後開始，持續 120 秒（可用環境變數調整）
+# 尖峰提早到 10 秒後開始，持續 120 秒（可用環境變數調整；覆寫檔裡 `PEAK_RPS` 預設為 30，不是 loadgen 原本的 50）
 PEAK_START_S=10 PEAK_DURATION_S=120 PEAK_RPS=30 \
   docker compose -f compose.yaml -f demo/o11y/compose.override.yaml up -d --build
 ```
@@ -21,7 +21,7 @@ PEAK_START_S=10 PEAK_DURATION_S=120 PEAK_RPS=30 \
 
 ## 在 Grafana 找出慢的 trace
 
-1. 開 http://localhost:3000 → 左側 Explore（匿名使用者是 Viewer，若 Explore 看不到，用 http://localhost:3000/login 以 admin 登入，或把 `GF_AUTH_ANONYMOUS_ORG_ROLE` 暫時改成 `Admin`）。
+1. 開 http://localhost:3000 → 左側 Explore（覆寫檔已設 `GF_USERS_VIEWERS_CAN_EDIT=true` 讓匿名 Viewer 能用 Explore；若仍看不到，在覆寫檔的 grafana 加 `GF_AUTH_ANONYMOUS_ORG_ROLE: Editor`）。
 2. 資料來源選 Tempo，查詢類型選 TraceQL，輸入：
 
    ```
@@ -41,8 +41,8 @@ PEAK_START_S=10 PEAK_DURATION_S=120 PEAK_RPS=30 \
 
 ## 注意事項
 
-- gunicorn 搭 `opentelemetry-instrument` 是在主行程初始化 SDK，之後才 fork worker；OpenTelemetry SDK 1.27.0 的 BatchSpanProcessor 會在 fork 後重建背景執行緒，所以 `--workers 1 --threads 64` 可以正常送出 trace。不要加 `--preload` 或增加 worker 數，除非重新驗證。
-- Grafana 的 provisioning 目錄是唯讀掛載，Docker 為了在裡面掛上 `tempo.yaml` 可能會在主機的 `grafana/provisioning/datasources/` 留下一個空的 `tempo.yaml`，這是未追蹤的雜檔，示範完可以刪掉（見下一節）。
+- gunicorn 搭 `opentelemetry-instrument` 是在主行程初始化 SDK，之後才 fork worker。為了避開 fork 前建立 gRPC 連線的風險，app 改用 OTLP over HTTP（`http/protobuf`，collector 4318 port）。這個組合是否可靠要靠實測：Task 7 會確認 trace 真的送得到 Tempo。不要加 `--preload` 或增加 worker 數，除非重新驗證。
+- Grafana 改用 `demo/o11y/grafana-provisioning/`（包含 Prometheus 與 Tempo 兩個 datasource 以及相同的 dashboard provider），透過 `GF_PATHS_PROVISIONING` 指過去，不會動到學生的 `grafana/provisioning/`。
 - Tempo 儲存是容器內暫存，重建容器後 trace 會消失。
 - 這個目錄不影響學生的 `app/` 與主 `compose.yaml`。
 
@@ -50,7 +50,6 @@ PEAK_START_S=10 PEAK_DURATION_S=120 PEAK_RPS=30 \
 
 ```bash
 docker compose -f compose.yaml -f demo/o11y/compose.override.yaml down
-rm -f grafana/provisioning/datasources/tempo.yaml   # 若 Docker 留下空檔
 ```
 
-之後用正常的 `docker compose up -d --build` 會重新 build 回學生版的 `app`。
+要回到學生版的 `app`，必須再跑一次正常的 `docker compose up -d --build`（`--build` 不能省，否則還是用示範版 image）。

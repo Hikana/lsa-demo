@@ -19,8 +19,8 @@ services:
       - app:app
     environment:
       OTEL_SERVICE_NAME: course-app
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_TRACES_EXPORTER: otlp
       OTEL_METRICS_EXPORTER: none
       OTEL_LOGS_EXPORTER: none
@@ -42,9 +42,14 @@ services:
       - ./demo/o11y/tempo.yaml:/etc/tempo.yaml:ro
 
   grafana:
+    environment:
+      # 匿名 Viewer 預設不能用 Explore；允許 Viewer 編輯後即可
+      # 若 Explore 仍不出現，改設 GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
+      GF_USERS_VIEWERS_CAN_EDIT: "true"
+      # 改用示範專用的 provisioning 目錄（Prometheus + Tempo 兩個 datasource），不動學生的 grafana/provisioning
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning-demo
     volumes:
-      # 與主檔的 ./grafana/provisioning 掛載並存，只多加一個 Tempo datasource
-      - ./demo/o11y/grafana-tempo-datasource.yaml:/etc/grafana/provisioning/datasources/tempo.yaml:ro
+      - ./demo/o11y/grafana-provisioning:/etc/grafana/provisioning-demo:ro
     depends_on:
       - tempo
 
