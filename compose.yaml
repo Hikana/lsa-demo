@@ -1,0 +1,5 @@
+include:
+  - app/compose.yaml
+# 之後的實驗會在這裡加上其他服務，例如：
+# - prometheus/compose.yaml
+# - grafana/compose.yaml
