@@ -22,6 +22,8 @@
 3. 第 7 步改由講師示範。
 
 **第 6 步一定要保留**，學生必須親眼看到搶課高峰時曲線往上衝。
+
+**發布前檢查：** GitHub repo 的預設分支必須是 `main`（否則學生 clone 下來會是空的工作目錄）；並確認講義裡的 `<助教帳號>` 已替換。
 :::
 
 這個 Lab 會接手前言的選課系統。我們從一個「什麼監控都沒有」的選課服務開始，每一步加上一樣東西，最後得到一套完整的 monitoring：
@@ -57,7 +59,7 @@
    docker pull docker.io/grafana/grafana:13.2.7
    ```
 
-   `docker compose build` 會下載 Python 映像並裝好選課服務需要的套件；後面三行是 Prometheus、node-exporter、Grafana。每一行最後出現 `Status: Downloaded newer image ...` 或 `Image is up to date ...` 就是成功。
+   `docker compose build` 會下載 Python 映像並裝好選課服務需要的套件；後面三行是 Prometheus、node-exporter、Grafana。每一行輸出裡出現 `Status: Downloaded newer image ...` 或 `Status: Image is up to date ...` 就是成功（它通常在倒數第二行，最後一行是映像名稱）。
 
 ---
 
@@ -86,6 +88,8 @@ btop
 - 記憶體總量（mem 區塊的 Total）：＿＿＿＿
 
 按 `q` 離開 btop。
+
+（安裝時如果看到 kernel 或「重開機」的提示訊息，可以忽略，不用重開機。）
 
 :::info
 btop 很好用，但它有兩個限制：只看得到「現在」，看不到一小時前；而且你要一直盯著它。接下來的 Prometheus 會解決這兩件事。
@@ -139,7 +143,7 @@ docker compose version
 docker info --format '{{.ServerVersion}} {{.SecurityOptions}}'
 ```
 
-預期：印出版本號和一串安全選項，類似 `29.10.1 [name=apparmor name=seccomp,profile=builtin name=cgroupns]`。**裡面不能有 `rootless`**；有的話代表你裝成 rootless 模式。如果印出 `permission denied`，見下方疑難排解。
+預期：印出版本號和一串安全選項，類似 `29.10.1 [name=apparmor,profile=default name=seccomp,profile=builtin name=cgroupns]`（細節可能略有不同）。**裡面不能有 `rootless`**；有的話代表你裝成 rootless 模式。如果印出 `permission denied`，見下方疑難排解。
 
 ```bash
 snap list docker
@@ -200,7 +204,7 @@ include:
 docker compose up -d
 ```
 
-第一次會花一兩分鐘下載和建置。最後看到類似下面這行就是啟動了：
+第一次會花一兩分鐘下載和建置。最後看到類似下面這行就是啟動了（前面的 `✔` 不一定會出現）：
 
 ```
  ✔ Container lsa-monitoring-lab-app-1  Started
@@ -357,10 +361,13 @@ docker compose up -d
 
 #### 3-2 告訴 Prometheus 去哪裡讀
 
-打開 `prometheus/prometheus.yml`，照 `TODO 1` 的註解新增一個 job。格式長這樣（`< >` 的地方換成你的答案，`< >` 本身也要拿掉）：
+打開 `prometheus/prometheus.yml`，照 `TODO 1` 的註解新增一個 job。
+
+:::warning
+檔案裡**已經有** `scrape_configs:` 這一行了（就在 TODO 註解的上面），**不要再貼一次**。你只要在它底下（縮排 2 格）接上下面這一段（`< >` 的地方換成你的答案，`< >` 本身也要拿掉）：
+:::
 
 ```yaml
-scrape_configs:
   - job_name: <job 名稱>
     static_configs:
       - targets: ["<主機名稱>:<port>"]
@@ -375,6 +382,10 @@ curl -X POST http://localhost:9090/-/reload
 ```
 
 成功的話**什麼都不會印出來**。如果印出 `failed to reload config`，代表 YAML 有錯，看錯誤訊息裡的行號修正後再 reload 一次。
+
+:::spoiler 疑難排解
+- 印出 `yaml: unmarshal errors: line 21: field scrape_configs already set in type config.plain`：意思是「`scrape_configs:` 出現了兩次」。檔案裡原本就有一行 `scrape_configs:`，你又貼了一行。把你貼的那行 `scrape_configs:` 刪掉，只留 `- job_name` 以下的部分（縮排 2 格，放在原本那行底下）。
+:::
 
 重新整理 http://localhost:9090/targets ，會看到一個 `course-app`，狀態是綠色的 **UP**。
 
@@ -602,10 +613,10 @@ sudo ufw allow from 172.16.0.0/12 to any port 9100 proto tcp
 
 #### 5-4 再查一次對照表
 
-回 http://localhost:9090/query 再查一次第 4 步的四條 PromQL。這次根目錄查得到了，大小和 `df -B1 /` 一樣；網卡的張數和 MAC 也和 `ip -br link` 一樣。
+回 http://localhost:9090/query 再查一次第 4 步的四條 PromQL。這次根目錄查得到了，大小和 `df -B1 /` 一樣；網卡也變成筆電真正的那些：比對 `lo`、`eth0`、`docker0` 的名稱和 MAC，應該和 `ip -br link` 一樣。（總張數可能差一兩張，例如剛建立或剛消失的 `veth`，不用在意；`ip -br link` 裡的名稱會帶 `@if2` 之類的後綴，比對時忽略它。）
 
 :::info
-剛換版本的 5 分鐘內，Prometheus 還會顯示舊的天真版留下來的資料，看起來會「多出幾條」。看每一行的 `instance` 標籤：`node-exporter:9100` 是舊的，`host.docker.internal:9100` 才是新的。也可以直接只查新的：
+換版本之後，Prometheus **有可能**還留著舊的天真版資料（通常很快就消失，但偶爾會殘留一下），看起來「多出幾條」。如果真的看到，看每一行的 `instance` 標籤：`node-exporter:9100` 是舊的，忽略它；`host.docker.internal:9100` 才是新的。也可以直接只查新的：
 
 ```
 node_network_info{instance="host.docker.internal:9100"}
@@ -687,11 +698,27 @@ groups:
         for: <持續多久>
 ```
 
-記得把原本的 `rules: []` 換掉（`[]` 代表空清單）。
+**一定要把原本那行 `rules: []` 整行刪掉（換成 `rules:`），再把你的規則接在它底下（縮排 6 格）。** 不能留著 `rules: []` 再往下加，那樣是錯的（`[]` 代表「空清單」）。
 
 ```bash
 curl -X POST http://localhost:9090/-/reload
 ```
+
+:::spoiler 疑難排解
+如果 reload 印出下面這樣的訊息：
+
+```
+failed to reload config: one or more errors occurred while applying the new configuration (--config.file="/etc/prometheus/prometheus.yml")
+```
+
+這種錯誤**沒有行號，也沒說是哪個檔案**，代表是 `alerts.yml` 有問題（最常見的原因是 `rules: []` 沒刪掉）。打下面這行看真正的錯誤：
+
+```bash
+docker compose logs prometheus | tail
+```
+
+最後幾行會有類似 `/etc/prometheus/alerts.yml: yaml: line 1: did not find expected key` 的字樣，回頭檢查縮排和 `rules:` 那一行。
+:::
 
 打開 http://localhost:9090/alerts ，會看到你的規則，狀態是 **INACTIVE**（綠色，代表條件不成立、一切正常）。
 
@@ -719,7 +746,7 @@ docker compose stop app
 
 一直重新整理 http://localhost:9090/alerts ：
 
-1. 約 5～10 秒後，規則變成 **PENDING**（黃色）：條件成立了，但還沒滿 30 秒，先觀察。
+1. 約 3～10 秒後，規則變成 **PENDING**（黃色）：條件成立了，但還沒滿 30 秒，先觀察。
 2. 約 30～35 秒後，變成 **FIRING**（紅色）：確定出事，告警發出。
 
 實際工作中，FIRING 會接到 Email、Slack、手機通知，值班工程師就是這樣在半夜被叫醒的。
