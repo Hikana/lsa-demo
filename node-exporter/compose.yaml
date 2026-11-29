@@ -1,14 +1,20 @@
-# 修正版：讓 node-exporter 量到主機，而不是容器自己。
+# 修正版：讓 node-exporter 量到主機，而不是容器的視角。
+# 容器不是 VM，namespace 只隔離了一部分核心視角：
+#   - CPU、記憶體讀的是 /proc/stat、/proc/meminfo，沒有 namespace，所以天真版量到的本來就是主機的值。
+#   - 網卡（network namespace）、檔案系統（mount namespace）、行程（pid namespace）則是容器自己的，要靠下面的設定才看得到主機。
 services:
   node-exporter:
     image: quay.io/prometheus/node-exporter:v1.13.1
-    # 用主機的網路：網路介面指標才是主機的。
-    # 注意：host 網路模式下不能設 ports；Prometheus 靠 host.docker.internal:9100 連到主機上的 9100。
+    # 用主機的網路（跳過 network namespace）：網卡流量才是主機的。
+    # 注意：host 網路模式下不能設 ports；容器直接聽主機的 9100。
+    # Prometheus 靠 prometheus/compose.yaml 裡的 extra_hosts（host.docker.internal:host-gateway）
+    # 以 host.docker.internal:9100 連到主機上的 node-exporter。
     network_mode: host
-    # 看得到主機的行程。
+    # 跳過 pid namespace：看得到主機的行程，行程相關的指標才是主機的。
     pid: host
     command:
+      # 告訴 node-exporter 到 /host 底下讀主機的檔案系統（磁碟用量等）。
       - --path.rootfs=/host
     volumes:
-      # 唯讀掛入主機根目錄，檔案系統指標才是主機的。
+      # 唯讀掛入主機根目錄（跳過 mount namespace）；rslave 讓之後主機新掛載的目錄也看得到。
       - /:/host:ro,rslave
