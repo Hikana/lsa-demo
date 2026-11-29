@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 5s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # TODO 1：讓 Prometheus 去抓選課服務的 metric。
+  #   - 新增一個 job，job_name 取名為 course-app。
+  #   - 用 static_configs 的 targets 指定要抓的位址（格式是「主機名稱:port」）。
+  #   - 提示：compose 裡的服務可以直接用「服務名稱」當主機名稱；
+  #     選課服務的服務名稱與 port 請看 app/compose.yaml。
+  #   - 改完後重新載入設定（不用重啟容器），再到 http://localhost:9090/targets 確認狀態是 UP。
+
+  # TODO 2（之後的步驟再做）：新增一個 job 去抓主機本身的 metric（由 node-exporter 提供）。
+  #   - job_name 取名為 node。
+  #   - 一開始先把 target 指向 node-exporter 服務的 9100 port（node-exporter:9100）。
+  #   - 若到時候 target 顯示 DOWN，請看 /targets 頁面的錯誤訊息，
+  #     想一想 node-exporter 是跑在容器裡還是主機上，再決定要抓哪個位址。

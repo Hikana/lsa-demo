@@ -1,0 +1,9 @@
+groups:
+  - name: course-app
+    rules: []
+    # TODO：新增一條告警規則，在選課服務掛掉超過 30 秒時觸發。
+    #   - 需要的欄位：alert（規則名稱）、expr（PromQL 條件）、for（持續多久才觸發）。
+    #   - 提示：Prometheus 會替每個抓取目標自動產生一個 up 指標，
+    #     1 代表抓得到、0 代表抓不到；可以用 job 標籤篩出選課服務。
+    #   - 加入規則時，記得把上面的 `rules: []` 換成實際的規則清單。
+    #   - 改完後重新載入設定，再到 http://localhost:9090/alerts 查看。
