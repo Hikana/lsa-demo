@@ -154,7 +154,7 @@ snap list docker
 （如果你曾經裝過 Docker Desktop，再多跑一個 `docker context show`，預期印出 `default`。）
 
 :::spoiler 疑難排解
-- `permission denied while trying to connect to the Docker daemon socket`：`usermod` 還沒生效。登出再登入，或先打 `newgrp docker`。
+- `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock`（不同版本字樣可能略有不同，重點是 `permission denied`）：`usermod` 還沒生效。登出再登入，或先打 `newgrp docker`。
 - `docker: 'compose' is not a docker command`：沒裝到 `docker-compose-plugin`，重跑 0-2 最後的 `apt-get install` 那一行。
 :::
 
@@ -174,7 +174,7 @@ cd ~/lsa-monitoring-lab
 
 如果課前已經 clone 過，跳過 clone，直接 `cd ~/lsa-monitoring-lab`。
 
-**之後所有指令都在 `~/lsa-monitoring-lab` 這個資料夾裡打。**
+**之後所有指令都在 `~/lsa-monitoring-lab` 這個資料夾裡打。** 如果看到 `no configuration file provided: not found`，代表你不在這個資料夾，先 `cd ~/lsa-monitoring-lab` 再重打。
 
 先看一下主檔 `compose.yaml`：
 
@@ -189,7 +189,7 @@ include:
   # - loadgen/compose.yaml  # 模擬九點開放選課的流量
   # - prometheus/compose.yaml
   # - grafana/compose.yaml  # 儀表板：開 http://localhost:3000 看「選課系統」（免登入）
-  # node-exporter 有兩個版本，一次只能 include 其中一個（兩個服務同名，同時 include 會衝突）：
+  # node-exporter 有兩個版本，一次只能 include 其中一個（兩個服務同名，同時 include 不會報錯，但會被合併成一個奇怪的設定）：
   # 步驟 4（先看天真版的問題）：
   # - node-exporter/compose.naive.yaml
   # 步驟 5（改好修正版後）：把上面那行註解掉，改成 include 這一行：
@@ -306,6 +306,8 @@ app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/metrics": make_wsgi_app()})
 docker compose up -d --build
 ```
 
+`up -d --build` 印出一排 `Started` 不代表程式真的在跑。打 `docker compose ps -a`，如果 `app` 的狀態是 `Exited`，就是 Python 程式有錯，看下面的疑難排解（`docker compose logs app`）。
+
 再打開 http://localhost:8000/metrics 。這次不是 `Not Found`，而是一大串文字。這是 Prometheus 的格式，很多行是 Python 本身的資訊（`python_`、`process_` 開頭），先不用管。
 
 找 `course_enroll`（瀏覽器按 Ctrl+F）。**如果找不到，是因為服務重新啟動後還沒有人加選**：回 http://localhost:8000 加選一次，再重新整理 `/metrics`。或在終端機打：
@@ -329,7 +331,7 @@ course_enroll_total{course="IM201",result="success"} 1.0
 多加選幾次、換不同的課，看數字和標籤怎麼變。對照講義：`course_enroll_total` 是**名稱**、`{course="IM201",result="success"}` 是**標籤**、`1.0` 是**數值**。
 
 :::spoiler 疑難排解
-- 打開 http://localhost:8000 連不上：程式可能有語法錯誤，服務起不來。打 `docker compose logs app` 看最後幾行的錯誤訊息（例如 `IndentationError` 是縮排錯、`NameError` 是名字打錯），改好後再跑一次 `docker compose up -d --build`。
+- 打開 http://localhost:8000 連不上：程式可能有語法錯誤，服務起不來。打 `docker compose logs app` 看最後幾行的錯誤訊息（例如 `IndentationError` 是縮排錯、`NameError` 是名字打錯），改好後再跑一次 `docker compose up -d --build`。`docker compose ps -a` 看到 `Exited` 也是同一個原因。
 - `/metrics` 還是 `Not Found`：TODO 4 沒做，或忘了 `--build`。
 :::
 
@@ -384,6 +386,7 @@ curl -X POST http://localhost:9090/-/reload
 成功的話**什麼都不會印出來**。如果印出 `failed to reload config`，代表 YAML 有錯，看錯誤訊息裡的行號修正後再 reload 一次。
 
 :::spoiler 疑難排解
+- `/targets` 的 `course-app` 是紅色 **DOWN**，錯誤訊息有 `connection refused`（例如 `dial tcp 172.18.0.2:8080: connect: connection refused`）：target 的主機名稱或 port 寫錯了。打開 `app/compose.yaml` 對照服務名稱和 port（`"8000:8000"` 冒號後面那個是容器內的 port，Prometheus 連的是它），改好後再 reload 一次。
 - 印出 `yaml: unmarshal errors: line 21: field scrape_configs already set in type config.plain`：意思是「`scrape_configs:` 出現了兩次」。檔案裡原本就有一行 `scrape_configs:`，你又貼了一行。把你貼的那行 `scrape_configs:` 刪掉，只留 `- job_name` 以下的部分（縮排 2 格，放在原本那行底下）。
 :::
 
@@ -436,7 +439,7 @@ include:
   - node-exporter/compose.naive.yaml
 ```
 
-編輯 `prometheus/prometheus.yml`，照 `TODO 2` 再加一個 job：`job_name` 叫 `node`，target 是 `node-exporter:9100`。寫法和第 3 步的 `course-app` 一樣，接在它下面。
+編輯 `prometheus/prometheus.yml`，照 `TODO 2` 再加一個 job：`job_name` 叫 `node`，target 是 `node-exporter:9100`。寫法和第 3 步的 `course-app` 一樣，接在它下面，**縮排也要一樣**：`- job_name` 的 `-` 前面有 2 個空白，不要貼到檔案最後面變成頂格。
 
 ```bash
 docker compose up -d
@@ -506,7 +509,7 @@ scrape_configs:
 
 #### 5-1 改 node-exporter/compose.yaml
 
-打開 `node-exporter/compose.yaml`，照檔案開頭的 4 個 TODO，在 `node-exporter:` 底下補上設定。格式提示（欄位要和 `image:` 對齊，前面 4 個空白）：
+打開 `node-exporter/compose.yaml`，照檔案開頭的 4 個 TODO，在 `node-exporter:` 底下補上設定。格式提示：`network_mode`、`pid`、`command`、`volumes` 都要和 `image:` 對齊，前面 4 個空白。
 
 ```yaml
 services:
@@ -519,6 +522,10 @@ services:
     volumes:
       - <主機路徑>:<容器路徑>:<選項>
 ```
+
+:::spoiler 疑難排解
+- `docker compose up -d` 印出 `failed to parse .../node-exporter/compose.yaml: yaml: line 21: mapping values are not allowed in this context`：代表 YAML 縮排不對，某個欄位的位置錯了（行號和路徑會指出是哪個檔案、大約哪一行）。回頭檢查 `network_mode`、`pid`、`command`、`volumes` 是不是都和 `image:` 對齊（4 個空白），`command` 和 `volumes` 底下的 `- ` 項目則再多縮 2 格。
+:::
 
 :::spoiler 解答（node-exporter/compose.yaml）
 ```yaml
@@ -543,7 +550,7 @@ services:
 
 #### 5-2 換成修正版
 
-編輯 `compose.yaml`，兩個版本不能同時 include（服務同名）：
+編輯 `compose.yaml`，兩個版本不能同時 include（服務同名）。兩個都留著不會報錯，但會被合併成一個奇怪的設定，結果不是你要的 —— 所以一定要把天真版那行註解回去：
 
 1. 在 `  - node-exporter/compose.naive.yaml` 的 `-` 前面加回 `# `，變回 `  # - node-exporter/compose.naive.yaml`。
 2. 找到 `  # - node-exporter/compose.yaml`，刪掉 `# `。
@@ -717,7 +724,7 @@ failed to reload config: one or more errors occurred while applying the new conf
 docker compose logs prometheus | tail
 ```
 
-最後幾行會有類似 `/etc/prometheus/alerts.yml: yaml: line 1: did not find expected key` 的字樣，回頭檢查縮排和 `rules:` 那一行。
+最後幾行會有 `/etc/prometheus/alerts.yml: yaml: line N: ...` 的字樣（訊息內容和行號可能不同，例如 `line 3: did not find expected '-' indicator`，重點是檔名是 `alerts.yml`）。行號只是大概位置，請檢查整條規則每個欄位的縮排（`alert`、`expr`、`for` 要對齊），以及 `rules:` 那一行。
 :::
 
 打開 http://localhost:9090/alerts ，會看到你的規則，狀態是 **INACTIVE**（綠色，代表條件不成立、一切正常）。
