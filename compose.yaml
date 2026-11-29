@@ -1,11 +1,10 @@
 include:
   - app/compose.yaml
-# 之後的實驗會在這裡加上其他服務，例如：
-# - loadgen/compose.yaml  # 模擬九點開放選課的流量
-# - prometheus/compose.yaml
-# - grafana/compose.yaml  # 儀表板：開 http://localhost:3000 看「選課系統」（免登入）
-# node-exporter 有兩個版本，一次只能 include 其中一個（兩個服務同名，同時 include 會衝突）：
-# 步驟 4（先看天真版的問題）：
-# - node-exporter/compose.naive.yaml
-# 步驟 5（改好修正版後）：把上面那行註解掉，改成 include 這一行：
-# - node-exporter/compose.yaml
+  - loadgen/compose.yaml  # 模擬九點開放選課的流量
+  - prometheus/compose.yaml
+  - grafana/compose.yaml  # 儀表板：開 http://localhost:3000 看「選課系統」（免登入）
+  # node-exporter 有兩個版本，一次只能 include 其中一個（兩個服務同名，同時 include 會衝突）：
+  # 步驟 4（先看天真版的問題）：
+  # - node-exporter/compose.naive.yaml
+  # 步驟 5（改好修正版後）：把上面那行註解掉，改成 include 這一行：
+  - node-exporter/compose.yaml
