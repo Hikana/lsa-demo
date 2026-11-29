@@ -41,7 +41,7 @@ PEAK_START_S=10 PEAK_DURATION_S=120 PEAK_RPS=30 \
 
 ## 注意事項
 
-- gunicorn 搭 `opentelemetry-instrument` 是在主行程初始化 SDK，之後才 fork worker。為了避開 fork 前建立 gRPC 連線的風險，app 改用 OTLP over HTTP（`http/protobuf`，collector 4318 port）。這個組合是否可靠要靠實測：Task 7 會確認 trace 真的送得到 Tempo。不要加 `--preload` 或增加 worker 數，除非重新驗證。
+- gunicorn 搭 `opentelemetry-instrument` 是在主行程初始化 SDK，之後才 fork worker。為了避開 fork 前建立 gRPC 連線的風險，app 改用 OTLP over HTTP（`http/protobuf`，collector 4318 port）。這個組合已在 Ubuntu 24.04 + Docker 29 上實測：trace 送得到 Tempo，`{ duration > 2s }` 查得到 `POST /enroll`，其中 `check_prerequisite` span 約 2.6～2.9 秒；匿名 Viewer 也看得到 Explore。不要加 `--preload` 或增加 worker 數，除非重新驗證。
 - Grafana 改用 `demo/o11y/grafana-provisioning/`（包含 Prometheus 與 Tempo 兩個 datasource 以及相同的 dashboard provider），透過 `GF_PATHS_PROVISIONING` 指過去，不會動到學生的 `grafana/provisioning/`。
 - Tempo 儲存是容器內暫存，重建容器後 trace 會消失。
 - 這個目錄不影響學生的 `app/` 與主 `compose.yaml`。
