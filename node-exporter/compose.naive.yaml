@@ -1,0 +1,5 @@
+services:
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.13.1
+    ports:
+      - "9100:9100"
