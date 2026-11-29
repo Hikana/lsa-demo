@@ -1,0 +1,17 @@
+# 這是修正版。天真版（compose.naive.yaml）的 node-exporter 看到的是「容器自己」，
+# 不是主機。請把下面四件事補上，讓它真的量到主機：
+#
+# TODO 1：加上 network_mode: host
+#         （讓它用主機的網路介面，網路流量才會是主機的，不是容器那張虛擬網卡的）
+# TODO 2：加上 pid: host
+#         （讓它看得到主機上的行程，不是只有容器裡面那幾個）
+# TODO 3：把主機的根目錄唯讀掛進容器：/:/host:ro,rslave
+#         （不然它只看得到容器自己的檔案系統，磁碟用量會量錯）
+# TODO 4：加上啟動參數 --path.rootfs=/host
+#         （告訴它去 /host 底下找主機的檔案系統）
+#
+# 想一想：改完後 Prometheus 還連得到它嗎？
+# （提示：用了 network_mode: host 之後，ports 還有作用嗎？Prometheus 要用什麼位址去連？）
+services:
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.13.1
