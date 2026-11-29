@@ -21,6 +21,10 @@
 2. 第 5 步不讓學生自己想，直接打開解答照抄。
 3. 第 7 步改由講師示範。
 
+**時間估計：** 學生有做課前準備時，全部約 65～90 分鐘（彩排實測指令只花幾分鐘，其餘是閱讀、打字、看網頁）。**沒做課前準備的話，第 1、3、4、8 步會因為教室網路慢（clone、build、下載三個映像，Grafana 映像近 2 GB）而超時，強烈建議上課前一週公告要做課前準備。**
+
+**第 4 步最容易超時**：4-2 要打 4 條 PromQL、讀 label、填 4 列對照表，常常要 12～18 分鐘。可以請兩人一組分工填表（一人查 CPU／記憶體，一人查根目錄／網卡），或先要求只做前兩列。
+
 **第 6 步一定要保留**，學生必須親眼看到搶課高峰時曲線往上衝。
 
 **發布前檢查：** GitHub repo 的預設分支必須是 `main`（否則學生 clone 下來會是空的工作目錄）；並確認講義裡的 `<助教帳號>` 已替換。
@@ -47,7 +51,7 @@
 
 如果你上課前有空，先在家裡做完這一段，上課就不用等下載（全班一起下載會很慢）。沒做也沒關係，第 0、1 步會帶你從頭做。
 
-1. 照第 0 步的「安裝 Docker」裝好 Docker，並通過「檢查 Docker」的三項檢查。
+1. 照第 0 步的「安裝 Docker」（0-2）裝好 Docker，並通過「檢查 Docker」（0-3）的三項檢查。安裝結束時如果看到 kernel 或「Restarting the system to load the new kernel...」「重開機」之類的訊息，**可以忽略，不用重開機**。
 2. 照第 1 步 clone repo（只做 `git clone` 和 `cd`，不用啟動）。
 3. 先把之後會用到的映像下載好：
 
@@ -60,6 +64,8 @@
    ```
 
    `docker compose build` 會下載 Python 映像並裝好選課服務需要的套件；後面三行是 Prometheus、node-exporter、Grafana。每一行輸出裡出現 `Status: Downloaded newer image ...` 或 `Status: Image is up to date ...` 就是成功（它通常在倒數第二行，最後一行是映像名稱）。
+
+4. **上課前一天**再執行一次 `cd ~/lsa-monitoring-lab && git pull`，拿最新版的檔案（助教可能在這之後修正過內容）。
 
 ---
 
@@ -82,17 +88,20 @@ btop
 - **net**：網路現在上傳、下載多快。
 - **proc**：目前在跑的程式，誰最吃資源。
 
-請記下兩個數字，第 4 步會用到：
+先用眼睛看一下 CPU 有幾條核心、記憶體 Total 大概多少（btop 顯示的是 GiB）。按 `q` 離開 btop，再打這兩行，把**精確數字**記下來，第 4 步要拿來對照（注意 `free -b` 的單位是 bytes，和 btop 的 GiB 不同）：
 
-- 你的筆電有幾顆 CPU（CPU 區塊裡有幾條核心）：＿＿＿＿
-- 記憶體總量（mem 區塊的 Total）：＿＿＿＿
+```bash
+nproc
+free -b
+```
 
-按 `q` 離開 btop。
+- CPU 數（`nproc` 印出的數字）：＿＿＿＿
+- 記憶體總量（`free -b` 的 `Mem:` 那列，第一個數字 total）：＿＿＿＿
 
 （安裝時如果看到 kernel 或「重開機」的提示訊息，可以忽略，不用重開機。）
 
 :::info
-btop 很好用，但它有兩個限制：只看得到「現在」，看不到一小時前；而且你要一直盯著它。接下來的 Prometheus 會解決這兩件事。
+btop 很好用（它的用途就是「當下用眼睛看」），但它有兩個限制：只看得到「現在」，看不到一小時前；而且你要一直盯著它。接下來的 Prometheus 會解決這兩件事。
 :::
 
 #### 0-2 安裝 Docker
@@ -122,6 +131,8 @@ sudo apt-get update
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo usermod -aG docker $USER
 ```
+
+安裝結束時如果印出 `Restarting the system to load the new kernel will not be handled automatically, so you should consider rebooting.` 之類的訊息，**可以忽略，不用重開機**。
 
 最後一行讓你不用每次都打 `sudo docker`。它要**重新登入**才會生效：登出再登入，或是在目前的終端機打：
 
@@ -166,13 +177,15 @@ snap list docker
 ⚠️ 發布前替換網址：下面的 `<助教帳號>` 要換成正式的 GitHub 帳號。
 :::
 
+:::info
+**如果課前已經 clone 過，跳過 `git clone` 那行，直接 `cd ~/lsa-monitoring-lab`。** 如果貼了 `git clone` 之後看到 `fatal: destination path 'lsa-monitoring-lab' already exists and is not an empty directory.`，意思就是你已經 clone 過了，不是壞掉，直接 `cd ~/lsa-monitoring-lab` 就好。
+:::
+
 ```bash
 cd ~
 git clone https://github.com/<助教帳號>/lsa-monitoring-lab.git
 cd ~/lsa-monitoring-lab
 ```
-
-如果課前已經 clone 過，跳過 clone，直接 `cd ~/lsa-monitoring-lab`。
 
 **之後所有指令都在 `~/lsa-monitoring-lab` 這個資料夾裡打。** 如果看到 `no configuration file provided: not found`，代表你不在這個資料夾，先 `cd ~/lsa-monitoring-lab` 再重打。
 
@@ -727,7 +740,7 @@ docker compose logs prometheus | tail
 最後幾行會有 `/etc/prometheus/alerts.yml: yaml: line N: ...` 的字樣（訊息內容和行號可能不同，例如 `line 3: did not find expected '-' indicator`，重點是檔名是 `alerts.yml`）。行號只是大概位置，請檢查整條規則每個欄位的縮排（`alert`、`expr`、`for` 要對齊），以及 `rules:` 那一行。
 :::
 
-打開 http://localhost:9090/alerts ，會看到你的規則，狀態是 **INACTIVE**（綠色，代表條件不成立、一切正常）。
+打開 http://localhost:9090/alerts ，會看到你的規則，狀態是 **INACTIVE**（綠色，代表條件不成立、一切正常）。（reload 後第一次評估前，最多 5 秒內，狀態可能暫時空白或顯示 unknown，等幾秒再重新整理就會變 INACTIVE。）
 
 :::spoiler 解答（prometheus/alerts.yml）
 ```yaml
@@ -753,7 +766,7 @@ docker compose stop app
 
 一直重新整理 http://localhost:9090/alerts ：
 
-1. 約 3～10 秒後，規則變成 **PENDING**（黃色）：條件成立了，但還沒滿 30 秒，先觀察。
+1. 約 2～10 秒後，規則變成 **PENDING**（黃色）：條件成立了，但還沒滿 30 秒，先觀察。
 2. 約 30～35 秒後，變成 **FIRING**（紅色）：確定出事，告警發出。
 
 實際工作中，FIRING 會接到 Email、Slack、手機通知，值班工程師就是這樣在半夜被叫醒的。
@@ -805,7 +818,7 @@ docker compose restart loadgen
 前三張來自你在第 2 步親手加的 Counter 和 `up`，後兩張來自第 5 步的 node-exporter。整個 Lab 做的事，最後就變成這一張圖。
 
 :::spoiler 疑難排解
-- 打開是空白或一直轉：Grafana 第一次啟動要 10～20 秒，等一下再重新整理。
+- 打開是空白或一直轉：Grafana 第一次啟動要 10～25 秒，等一下再重新整理。
 - 圖上「No data」：時間範圍調成 `Last 15 minutes`；或是 Prometheus 的 Targets 頁有 target 是 DOWN。
 :::
 
