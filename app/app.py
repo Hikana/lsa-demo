@@ -5,8 +5,7 @@ from werkzeug.middleware.dispatcher import DispatcherMiddleware
 
 import enroll_rules
 
-# TODO 1：匯入 prometheus_client
-# 提示：from prometheus_client import Counter, make_wsgi_app
+from prometheus_client import Counter, make_wsgi_app
 
 
 app = Flask(__name__)
@@ -22,10 +21,9 @@ COURSES = {
 _enrolled = {course_id: 0 for course_id in COURSES}
 _lock = threading.Lock()
 
-# TODO 2：定義一個 Counter，用來計算加選次數
-# 提示：指標名稱 course_enroll_total，標籤（labels）有兩個：course 和 result
-#       result 的值是 "success"（加選成功）或 "full"（額滿）
-# 請自己寫出 ENROLL_COUNTER = Counter(...) 這一行
+ENROLL_COUNTER = Counter(
+    "course_enroll_total", "Course enrollment attempts", ["course", "result"]
+)
 
 
 @app.get("/")
@@ -63,13 +61,9 @@ def enroll():
         else:
             result = "full"
 
-    # TODO 3：每次加選就把計數器加 1
-    # 提示：用 ENROLL_COUNTER.labels(course=..., result=...).inc()
-    #       course 用 course_id，result 用上面算出來的 result
+    ENROLL_COUNTER.labels(course=course_id, result=result).inc()
 
     return jsonify({"result": result})
 
 
-# TODO 4：把 /metrics 掛到這個 Flask app 上
-# 提示：
-# app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/metrics": make_wsgi_app()})
+app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/metrics": make_wsgi_app()})
