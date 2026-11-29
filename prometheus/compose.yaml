@@ -8,8 +8,9 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      # 掛整個資料夾而不是單一檔案：vim、git checkout 存檔時會換掉檔案（inode 變了），
+      # 單一檔案的掛載會停在舊檔，reload 後也看不到修改
+      - ./:/etc/prometheus:ro
       - prometheus-data:/prometheus
     extra_hosts:
       - "host.docker.internal:host-gateway"
