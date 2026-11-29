@@ -1,5 +1,6 @@
 services:
   node-exporter:
     image: quay.io/prometheus/node-exporter:v1.13.1
+    # 只綁 127.0.0.1：只有這台電腦自己連得到，同一個 Wi-Fi 的其他人連不進來
     ports:
-      - "9100:9100"
+      - "127.0.0.1:9100:9100"
