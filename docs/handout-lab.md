@@ -14,7 +14,7 @@
 | 6 | loadgen 搶課高峰（**必做**） | 10 分 |
 | 7 | 告警：停掉服務，看 Pending → Firing | 10 分 |
 | 8 | Grafana 儀表板 | 5 分 |
-| — | 講師 trace 示範（學生只看） | 10 分 |
+| — | 講師 trace 示範（學生只看；腳本見 solution 的 `docs/demo-script.md`） | 10 分 |
 
 時間不夠時，**依序**砍：
 1. 第 8 步改由講師投影展示。
@@ -399,7 +399,7 @@ curl -X POST http://localhost:9090/-/reload
 成功的話**什麼都不會印出來**。如果印出 `failed to reload config`，代表 YAML 有錯，看錯誤訊息裡的行號修正後再 reload 一次。
 
 :::spoiler 疑難排解
-- `/targets` 的 `course-app` 是紅色 **DOWN**，錯誤訊息有 `connection refused`（例如 `dial tcp 172.18.0.2:8080: connect: connection refused`）：target 的主機名稱或 port 寫錯了。打開 `app/compose.yaml` 對照服務名稱和 port（`"8000:8000"` 冒號後面那個是容器內的 port，Prometheus 連的是它），改好後再 reload 一次。
+- `/targets` 的 `course-app` 是紅色 **DOWN**，錯誤訊息有 `connection refused`（例如 `dial tcp 172.18.0.2:8080: connect: connection refused`）：target 的主機名稱或 port 寫錯了。打開 `app/compose.yaml` 對照服務名稱和 port（`"127.0.0.1:8000:8000"` 最後那個是容器內的 port，Prometheus 連的是它），改好後再 reload 一次。
 - 印出 `yaml: unmarshal errors: line 21: field scrape_configs already set in type config.plain`：意思是「`scrape_configs:` 出現了兩次」。檔案裡原本就有一行 `scrape_configs:`，你又貼了一行。把你貼的那行 `scrape_configs:` 刪掉，只留 `- job_name` 以下的部分（縮排 2 格，放在原本那行底下）。
 :::
 
@@ -613,6 +613,8 @@ curl -X POST http://localhost:9090/-/reload
 `prometheus/compose.yaml` 裡的 `extra_hosts: host.docker.internal:host-gateway`，讓 Prometheus 容器裡的 `host.docker.internal` 這個名字指向筆電本身。node-exporter 用了 host 網路，就是直接聽在筆電的 9100 port 上，所以要用這個名字去連。
 
 這也是在說「容器的網路和主機的網路不一樣」：在容器裡，`localhost` 是容器自己，不是筆電。
+
+另外注意：其他服務的 `ports` 都寫成 `127.0.0.1:...`，只有你的筆電自己連得到；修正版 node-exporter 用了 host 網路、不能設 `ports`，所以它聽的是筆電所有網卡的 9100，同一個網路的人也連得到。這是為了讓 Prometheus 容器能從 Docker 網路連進來，代價是多開了一個 port。
 :::
 
 :::spoiler 疑難排解：改了 target 還是 DOWN，錯誤是 `context deadline exceeded`
