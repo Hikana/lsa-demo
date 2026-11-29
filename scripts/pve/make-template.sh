@@ -2,6 +2,8 @@
 # 在 pve-730-a 上建立 Ubuntu 24.04 cloud-init 範本（VMID 190, tpl-ubuntu2404-lab）。
 # 用法（在本機）：ssh pve730a 'bash -s' < scripts/pve/make-template.sh
 # 前置：/var/lib/vz/template/iso/noble-server-cloudimg-amd64.img 與 /root/workvm.pub 已在 PVE 上。
+# 副作用：會寫入叢集共用的 /mnt/pve/shared-fs/snippets/lsa-lab-vendor.yaml。這個檔案屬於本 lab
+# （範本 190 的 cicustom vendor-data 用到它）；範本與 117/118 都刪掉之後可以一併刪除。
 set -euo pipefail
 
 VMID=190
@@ -18,8 +20,12 @@ SNIPPET_PATH=/mnt/pve/shared-fs/snippets/$SNIPPET_NAME
 if qm status "$VMID" >/dev/null 2>&1; then
   existing=$(qm config "$VMID" | awk '/^name:/{print $2}')
   if [[ "$existing" == "$NAME" ]]; then
-    echo "範本 $VMID ($NAME) 已存在，略過。要重建請先 destroy-vm.sh $VMID" >&2
-    exit 0
+    if qm config "$VMID" | grep -q '^template: 1'; then
+      echo "範本 $VMID ($NAME) 已存在，略過。要重建請先 destroy-vm.sh $VMID" >&2
+      exit 0
+    fi
+    echo "VMID $VMID ($NAME) 存在但不是範本（上次建到一半？）。請先跑 destroy-vm.sh $VMID 再重跑本腳本。" >&2
+    exit 1
   fi
   echo "VMID $VMID 已被 '$existing' 使用，停止。" >&2
   exit 1
