@@ -1,0 +1,62 @@
+# 講師專用的 trace 示範，疊在主 compose.yaml 上（學生不用跑）：
+#   docker compose -f compose.yaml -f demo/o11y/compose.override.yaml up -d --build
+# 注意：用 -f 疊檔時，後面檔案裡的相對路徑是相對「第一個檔案（專案根目錄的 compose.yaml）」
+# 的目錄解析，不是相對這個檔案，所以下面的路徑都以專案根目錄為基準。
+services:
+  app:
+    build:
+      context: ./app
+      dockerfile: ../demo/o11y/Dockerfile.app
+    command:
+      - opentelemetry-instrument
+      - gunicorn
+      - --workers
+      - "1"
+      - --threads
+      - "64"
+      - --bind
+      - 0.0.0.0:8000
+      - app:app
+    environment:
+      OTEL_SERVICE_NAME: course-app
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+    depends_on:
+      - otel-collector
+
+  otel-collector:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./demo/o11y/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - tempo
+
+  tempo:
+    image: docker.io/grafana/tempo:2.10.10
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./demo/o11y/tempo.yaml:/etc/tempo.yaml:ro
+
+  grafana:
+    volumes:
+      # 與主檔的 ./grafana/provisioning 掛載並存，只多加一個 Tempo datasource
+      - ./demo/o11y/grafana-tempo-datasource.yaml:/etc/grafana/provisioning/datasources/tempo.yaml:ro
+    depends_on:
+      - tempo
+
+  # 讓尖峰提早出現，示範不用等一分鐘以上。可用環境變數調整，例如 PEAK_START_S=5 docker compose ...
+  # （若主檔已 include loadgen，這裡只是覆寫它的環境變數）
+  loadgen:
+    build: ./loadgen
+    environment:
+      TARGET: "http://app:8000"
+      BASELINE_RPS: "${BASELINE_RPS:-2}"
+      PEAK_RPS: "${PEAK_RPS:-30}"
+      PEAK_START_S: "${PEAK_START_S:-10}"
+      PEAK_DURATION_S: "${PEAK_DURATION_S:-120}"
+    depends_on:
+      - app
