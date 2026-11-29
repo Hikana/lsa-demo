@@ -15,7 +15,7 @@ OTHER_COURSES = ["IM201", "IM305", "CS110", "MG220"]
 COURSES = [POPULAR_COURSE] + OTHER_COURSES
 
 POPULAR_RATIO = 0.6  # 約 60% 的請求選熱門課
-GROUP_A_RATIO = 0.3  # 約 30% 的學號屬於較早入學的 A 群（s108、s109 開頭）
+GROUP_A_RATIO = 0.3  # 約 30% 的學號是 s108／s109 開頭
 GROUP_A_PREFIXES = ["s108", "s109"]
 GROUP_B_PREFIXES = ["s110", "s111", "s112", "s113", "s114"]
 

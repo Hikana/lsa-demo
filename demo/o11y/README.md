@@ -1,6 +1,6 @@
 # 講師示範：用 trace 找出延遲花在哪
 
-這個示範只給講師在課堂上展示，學生不用跑。它揭曉講義開場故事裡那個「九點尖峰時有人要等三秒」的延遲到底卡在哪一步。
+這個示範只給講師在課堂上展示，學生不用跑。示範用 trace 看一次請求的每一步各花了多少時間。
 
 ## 前置條件
 
@@ -28,21 +28,15 @@ PEAK_START_S=10 PEAK_DURATION_S=120 PEAK_RPS=30 \
    { duration > 2s }
    ```
 
-3. 等尖峰開始約 10 秒後執行，點進任何一筆 `POST /enroll` trace。
-4. 指給學生看：在整條 trace 裡，`check_prerequisite` 這個 span 就占了約 2.5 到 3 秒，其他部分幾乎是 0。延遲就卡在這一步，不在網路，也不在 CPU。
+3. 等尖峰開始約 10 秒後執行，點進任何一筆 `POST /enroll` trace，展開各個 span 看時間。
 
-想只看某一類請求：`{ name = "check_prerequisite" && duration > 2s }`。
-
-## 講課台詞
-
-> 一開始我們說，九點一到，有同學回報選課要等三秒。你們用 Prometheus 看到流量變多了、CPU 也有升，但 metric 只告訴我們「整體」怎麼樣，沒告訴我們「這一次請求」的三秒花在哪。
-> 現在換另一種眼睛：trace。它把一次請求拆成一段一段的 span。大家看這條，整個 `/enroll` 三秒，其中 `check_prerequisite` 就吃掉了快三秒，這才是同學等待的真正原因。
-> 所以 metric 幫我們發現「有問題」，trace 幫我們找到「問題在哪一步」。
+講解內容與台詞在 `solution` 分支的 `docs/demo-script.md`。
 
 ## 注意事項
 
-- gunicorn 搭 `opentelemetry-instrument` 是在主行程初始化 SDK，之後才 fork worker。為了避開 fork 前建立 gRPC 連線的風險，app 改用 OTLP over HTTP（`http/protobuf`，collector 4318 port）。這個組合已在 Ubuntu 24.04 + Docker 29 上實測：trace 送得到 Tempo，`{ duration > 2s }` 查得到 `POST /enroll`，其中 `check_prerequisite` span 約 2.6～2.9 秒；匿名 Viewer 也看得到 Explore。不要加 `--preload` 或增加 worker 數，除非重新驗證。
+- gunicorn 搭 `opentelemetry-instrument` 是在主行程初始化 SDK，之後才 fork worker。為了避開 fork 前建立 gRPC 連線的風險，app 改用 OTLP over HTTP（`http/protobuf`，collector 4318 port）。這個組合已在 Ubuntu 24.04 + Docker 29 上實測：trace 送得到 Tempo，`{ duration > 2s }` 查得到 `POST /enroll`；匿名 Viewer 也看得到 Explore。不要加 `--preload` 或增加 worker 數，除非重新驗證。
 - Grafana 改用 `demo/o11y/grafana-provisioning/`（包含 Prometheus 與 Tempo 兩個 datasource 以及相同的 dashboard provider），透過 `GF_PATHS_PROVISIONING` 指過去，不會動到學生的 `grafana/provisioning/`。
+- 學生版的 `app`、`prometheus`、`grafana` 只綁 `127.0.0.1`。覆寫檔用 `ports: !override` 把這三個改成聽所有網卡（8000、9090、3000），講師才能從教室其他電腦或投影機連進來。`!override` 需要 Docker Compose 2.24.4 以上。
 - Tempo 儲存是容器內暫存，重建容器後 trace 會消失。
 - 這個目錄不影響學生的 `app/` 與主 `compose.yaml`。
 

@@ -2,8 +2,12 @@
 #   docker compose -f compose.yaml -f demo/o11y/compose.override.yaml up -d --build
 # 注意：用 -f 疊檔時，後面檔案裡的相對路徑是相對「第一個檔案（專案根目錄的 compose.yaml）」
 # 的目錄解析，不是相對這個檔案，所以下面的路徑都以專案根目錄為基準。
+# 學生版的 app、prometheus、grafana 只綁 127.0.0.1；示範機要讓教室其他電腦連得到，
+# 所以這裡用 `ports: !override` 整個換掉原本的 ports，改聽所有網卡（需要 Compose 2.24.4 以上）。
 services:
   app:
+    ports: !override
+      - "8000:8000"
     build:
       context: ./app
       dockerfile: ../demo/o11y/Dockerfile.app
@@ -41,7 +45,13 @@ services:
     volumes:
       - ./demo/o11y/tempo.yaml:/etc/tempo.yaml:ro
 
+  prometheus:
+    ports: !override
+      - "9090:9090"
+
   grafana:
+    ports: !override
+      - "3000:3000"
     environment:
       # 匿名 Viewer 預設不能用 Explore；允許 Viewer 編輯後即可
       # 若 Explore 仍不出現，改設 GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
