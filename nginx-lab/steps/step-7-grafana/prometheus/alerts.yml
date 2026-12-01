@@ -1,0 +1,8 @@
+groups:
+  - name: nginx
+    rules:
+      - alert: NginxDown
+        expr: nginx_up == 0
+        for: 30s
+        annotations:
+          summary: "Nginx 已經掛掉超過 30 秒"

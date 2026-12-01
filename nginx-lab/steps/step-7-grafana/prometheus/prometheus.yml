@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 5s      # 每 5 秒去抓一次數字
+  evaluation_interval: 5s  # 每 5 秒檢查一次告警規則（第 6 步才用到）
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: nginx
+    static_configs:
+      - targets: ["nginx-exporter:9113"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["host.docker.internal:9100"]

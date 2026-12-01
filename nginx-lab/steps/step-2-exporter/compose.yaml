@@ -1,0 +1,32 @@
+# 這個檔案是一張「這台電腦上跑了哪些服務」的清單。
+# 一開始只有 Nginx。之後每一步，照講義把一段設定貼在對應的 TODO 下面。
+# 注意縮排：每個服務的名字（例如 nginx:）前面是 2 個空白，和 TODO 註解對齊。
+
+# 最後一步才用：把下面兩行的 # 刪掉，就會加上 Grafana 儀表板
+# include:
+#   - grafana/compose.yaml
+
+services:
+  nginx:
+    # NGINX 官方映像（放在 AWS 的公開倉庫，全班一起下載比較不會被限速）
+    image: public.ecr.aws/nginx/nginx:1.30.8-alpine
+    # 只綁 127.0.0.1：只有這台電腦自己連得到，同一個 Wi-Fi 的其他人連不進來
+    ports:
+      - "127.0.0.1:8080:80"     # 網站
+      - "127.0.0.1:8081:8081"   # stub_status 狀態頁
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+  # TODO 第 2 步：在這一行下面貼上 nginx-exporter
+  nginx-exporter:
+    image: ghcr.io/nginx/nginx-prometheus-exporter:1.5.3
+    command:
+      - --nginx.scrape-uri=http://nginx:8081/stub_status
+    ports:
+      - "127.0.0.1:9113:9113"
+
+  # TODO 第 3 步：在這一行下面貼上 prometheus
+
+  # TODO 第 4 步：在這一行下面貼上 node-exporter（第 5 步會把它換成修正版）
+
+# TODO 第 3 步：在這一行下面貼上 volumes（給 Prometheus 存資料用，要靠最左邊、前面沒有空白）
