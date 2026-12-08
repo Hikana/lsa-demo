@@ -1,0 +1,7 @@
+apiVersion: 1
+
+providers:
+  - name: "slow-enroll"
+    type: file
+    options:
+      path: /otel-lgtm/slow-enroll

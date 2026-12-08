@@ -1,0 +1,27 @@
+name: slow-enroll
+
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.42.0
+    ports:
+      - "127.0.0.1:3000:3000"   # 只開 Grafana，而且只綁本機
+    volumes:
+      - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/slow-enroll.yaml:ro
+      - ./grafana/slow-enroll.json:/otel-lgtm/slow-enroll/slow-enroll.json:ro
+
+  enroll:
+    build: ./app
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+    depends_on:
+      - lgtm
+
+  loadgen:
+    build: ./app
+    command: ["python", "loadgen.py"]
+    environment:
+      ENROLL_URL: http://enroll:8000/enroll
+      RPS: "5"
+      HEAVY_START_S: "30"   # 啟動 30 秒後，已選很多門的同學才加入
+    depends_on:
+      - enroll
