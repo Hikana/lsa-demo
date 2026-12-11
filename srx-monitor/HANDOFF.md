@@ -26,10 +26,10 @@
 | VMID | 名稱 | 建立時間 | 規格 | 用途 | 目前狀態 | 建議 |
 |---|---|---|---|---|---|---|
 | 190 | tpl-ubuntu2404-lab | 11/29 18:00 | 模板 | 所有 lab VM 的來源 | 模板 | **保留**。只要還會再 clone VM 就需要它 |
-| 117 | lsa-lab-demo | 11/29 18:01 | 4C/8G/40G，用了 9.6G | 選課組合包的 solution，加上 OTel、Tempo trace 示範 | 執行中 | **可刪**。程式在 GitHub 的 main 和 solution 分支。刪之前看一下 home 底下的 `pw`、`lab.bundle`、`measure.sh` 要不要留 |
-| 118 | lsa-nginx-rehearsal | 12/01 14:18 | 4C/8G/40G，用了 5.5G | nginx-lab 的彩排機 | 執行中 | **可刪**。之前就已經標成「彩排機，可砍」 |
+| 117 | lsa-lab-demo | 11/29 18:01 | 4C/8G/40G，用了 9.6G | 選課組合包的 solution，加上 OTel、Tempo trace 示範 | **12/11 已刪除** | 程式在 GitHub 的 main 和 solution 分支 |
+| 118 | lsa-nginx-rehearsal | 12/01 14:18 | 4C/8G/40G，用了 5.5G | nginx-lab 的彩排機 | **12/11 已刪除** | |
 | 132 | lsa-monitor | 12/04 16:00 | 2C/4G/20G，有 2 個 snapshot | SRX 的 SNMP 監控 demo（本資料夾） | **已關機** | 可以先關著放；確定不用了再刪，順便清掉 SRX 端的設定 |
-| 135 | lsa-slowenroll-rehearsal | 12/08 14:21 | 4C/8G/30G，用了 7.7G | 「選課 3 秒之謎」講師示範（`demo/slow-enroll-mini`，otel-lgtm） | 執行中 | **可刪**。程式在 repo 裡 |
+| 135 | lsa-slowenroll-rehearsal | 12/08 14:21 | 4C/8G/30G，用了 7.7G | 「選課 3 秒之謎」講師示範（`demo/slow-enroll-mini`，otel-lgtm） | **12/11 已刪除** | 程式在 repo 裡 |
 | 136 | lsa-mail | 12/09 13:14 | 1C/1G/10G，用了 2.4G | 讓 Alertmanager 寄信的共用 Mailpit | 執行中 | **可刪**。上課前就說課後要停。上面存了 Gmail 轉寄設定 |
 | 137 | monitor | 12/10 19:52 | 6C/8G/40G | **不是 o11y 用的**，是學生 koyoze 的影像辨識測試機 | 執行中，有人在用 | **保留** |
 
