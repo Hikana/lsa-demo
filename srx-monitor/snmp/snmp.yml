@@ -1,0 +1,18 @@
+auths:
+  lsa:
+    community: <SNMP_COMMUNITY>   # 要和 SRX 上設定的一樣
+    version: 2
+
+modules:
+  srx:
+    get:
+      - 1.3.6.1.4.1.2636.3.1.13.1.8.9.1.0.0   # SRX 的 CPU
+      - 1.3.6.1.2.1.1.3.0                     # SRX 開機多久
+    metrics:
+      - name: srx_cpu
+        oid: 1.3.6.1.4.1.2636.3.1.13.1.8.9.1.0
+        type: gauge
+      - name: srx_uptime
+        oid: 1.3.6.1.2.1.1.3
+        type: gauge
+

@@ -1,0 +1,52 @@
+services:
+  prometheus:
+    image: quay.io/prometheus/prometheus:v3.16.0
+    ports:
+      - "9090:9090"        # entire / 從筆電用 SSH 通道進來 / 開給學生的 Grafana 連（http://10.32.22.216:9090）
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 讓容器連得到 VM 本機（node-exporter）
+    restart: unless-stopped
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.13.1
+    network_mode: host               # 用 VM 的網路，看到的是 VM 的網卡
+    pid: host                        # 看到 VM 的行程，不是容器自己的
+    volumes:
+      - /:/host:ro,rslave            # 如果只想要看到 CPU / mem / network 可以換掉，想要硬碟需要做到這個
+    command:
+      - --path.rootfs=/host
+    restart: unless-stopped
+
+  snmp-exporter:
+    image: quay.io/prometheus/snmp-exporter:v0.31.0
+    volumes:
+      - ./snmp/snmp.yml:/etc/snmp_exporter/snmp.yml:ro
+    # 不開 ports：只有同一個 compose 網路裡的 Prometheus 連得到
+    restart: unless-stopped
+
+  grafana:
+    image: docker.io/grafana/grafana:13.2.7
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    restart: unless-stopped
+
+  alertmanager:
+    image: quay.io/prometheus/alertmanager:v0.35.1
+    ports:
+      - "127.0.0.1:9093:9093"        # 只開給 VM 自己，之後用通道看
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  alertmanager-data: # 記得對其 
+
+

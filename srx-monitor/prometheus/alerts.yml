@@ -1,0 +1,30 @@
+groups:
+  - name: srx-demo
+    rules:
+      - alert: SRXSnmpDown
+        expr: up{job="snmp-srx"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "SRX550M SNMP 收不到資料"
+          description: "Prometheus 已經 1 分鐘拿不到 {{ $labels.instance }} 的 SNMP 資料，請檢查 SRX 或 snmp-exporter。"
+
+      - alert: SRXHighCPU
+        expr: srx_cpu > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SRX550M CPU 偏高"
+          description: "SRX Routing Engine CPU 已經連續 5 分鐘超過 80%，目前 {{ $value }}%。"
+
+      - alert: VMDiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "監控 VM 硬碟快滿了"
+          description: "根目錄剩不到 15%，Prometheus 可能很快就存不了資料。"
+
